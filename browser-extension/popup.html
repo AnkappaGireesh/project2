@@ -1,0 +1,51 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>LeakScopeAI Prompt Guard</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h2>LeakScopeAI</h2>
+        <span class="sub">ChatGPT Local DLP Guard</span>
+      </div>
+      <span id="badge" class="badge badge-warn">Checking...</span>
+    </div>
+
+    <div class="card">
+      <div id="status" class="status">Checking backend...</div>
+      <div id="policyInfo" class="muted">Policy: loading...</div>
+      <div id="statsInfo" class="muted">Scans: 0 · Last: NONE</div>
+    </div>
+
+    <div class="card">
+      <label class="field-label" for="backendUrl">Local backend URL</label>
+      <input id="backendUrl" type="url" value="http://127.0.0.1:8000"
+             placeholder="http://127.0.0.1:8000" />
+
+      <label class="check-row">
+        <input type="checkbox" id="useOllama" />
+        <span>Enable local Ollama contextual scan</span>
+      </label>
+
+      <label class="field-label" for="apiKey">Optional X-API-Key (if auth enabled)</label>
+      <input id="apiKey" type="password" placeholder="Enter configured API key" />
+
+      <div class="btn-row">
+        <button id="save" class="btn-primary">Save</button>
+        <button id="check" class="btn-secondary">Refresh</button>
+      </div>
+      <div id="savedMsg" class="saved-msg"></div>
+    </div>
+
+    <p class="scope-note">
+      Scope: Intercepts ChatGPT prompt submissions and standard file-picker uploads on
+      <code>chatgpt.com</code>. Drag-and-drop or clipboard paste attachments may require manual scanning in the dashboard.
+    </p>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

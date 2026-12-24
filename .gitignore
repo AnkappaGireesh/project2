@@ -1,0 +1,102 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project
+samples/
+*.pdf
+!tests/fixtures/*.pdf
+
+# Secrets and environment configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Runtime databases and data
+*.db
+*.sqlite
+*.sqlite3
+storage/
+data/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+
+# Local source backups
+*.bak
+*.backup
+
+# Generated reports and runtime artifacts
+reports/generated/
+artifacts/
+
+# JavaScript dependencies and build output
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Generated Python package metadata
+src/*.egg-info/
+
+# Local audit fixtures and generated sensitive test documents
+audit_test_files/
+test_sensitive*
+test_unsupported*
+test_clean.pdf
+test_mrn_only.pdf
+test_scanned.pdf
+test_supported_only.pdf
+test_image.png
+face.png
+redacted_verification.png
+test_scanned_ocr_redacted_preview.png
+
+# Generated scanner response files
+/clean_response.json
+/scanned_response.json
+/scan_response.json
+/scan_*_response.json
+
+# Local audit output
+/api_route_auth_audit.txt
+/leakscope_test*.txt
+/txt_fail_closed_test.txt
+/txt_multiple_entities_test.txt
+
+# Additional generated PDF scan response
+/scan_pdf_regression.json
+
+# Historical source snapshots and local backup copies
+*.before_*
+*.office_backup
+*_backup.py
