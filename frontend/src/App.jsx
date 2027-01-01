@@ -323,6 +323,138 @@ function App() {
     }
   }
 
+function downloadSanitizedFile() {
+  if (
+    !result ||
+    typeof result.sanitized_text !== "string" ||
+    !result.sanitized_text.trim()
+  ) {
+    setScanError("No sanitized output is available to download.");
+    return;
+  }
+
+  const originalName = result.filename || "sanitized-document.txt";
+//   const safeName = originalName
+//     // .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_")
+//     .replace(/[<>:"/\\|?*]/g, "_")
+// .replace(/[\u0000-\u001F]/g, "_")
+//     .replace(/\.[^.]+$/, "");
+const safeName = Array.from(originalName, (char) => {
+  const code = char.charCodeAt(0);
+
+  return /[<>:"/\\|?*]/.test(char) || code < 32 || code === 127
+    ? "_"
+    : char;
+})
+  .join("")
+  .replace(/\.[^.]+$/, "");
+  const blob = new Blob([result.sanitized_text], {
+    type: "text/plain;charset=utf-8"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `${safeName || "sanitized-document"}_sanitized.txt`;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function downloadRedactedPDF() {
+  if (
+    !result ||
+    result.pdf_redaction_status !== "verified" ||
+    !result.redacted_pdf_base64
+  ) {
+    setScanError("No verified redacted PDF is available.");
+    return;
+  }
+
+  try {
+    const binary = atob(result.redacted_pdf_base64);
+    const bytes = new Uint8Array(binary.length);
+
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+
+    const blob = new Blob([bytes], {
+      type: "application/pdf"
+    });
+
+    const url = URL.createObjectURL(blob);
+    const originalName = result.filename || "document.pdf";
+
+    const safeName = Array.from(originalName, (char) => {
+      const code = char.charCodeAt(0);
+
+      return /[<>:"/\\|?*]/.test(char) || code < 32 || code === 127
+        ? "_"
+        : char;
+    })
+      .join("")
+      .replace(/\.pdf$/i, "");
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${safeName || "document"}_redacted.pdf`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    setScanError("Could not generate the redacted PDF download.");
+  }
+}
+
+function downloadRedactedOffice() {
+  if (
+    !result ||
+    result.office_redaction_status !== "verified" ||
+    !result.redacted_office_base64
+  ) {
+    setScanError("No verified redacted Office document is available.");
+    return;
+  }
+
+  try {
+    const binary = atob(result.redacted_office_base64);
+    const bytes = new Uint8Array(binary.length);
+
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+
+    const filename = result.redacted_office_filename || "document_redacted";
+    const isDocx = filename.toLowerCase().endsWith(".docx");
+
+    const mimeType = isDocx
+      ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    const blob = new Blob([bytes], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = filename;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    setScanError("Could not generate the redacted Office document.");
+  }
+}
+
   function resetScanner() {
     setText("");
     setFile(null);
@@ -891,6 +1023,54 @@ function App() {
                 <pre className="sanitized-output">
                   {result.sanitized_text || "No sanitized output returned."}
                 </pre>
+
+{/* {typeof result.sanitized_text === "string" &&
+  result.sanitized_text.trim() && (
+    <button
+      type="button"
+      className="primary-button"
+      onClick={downloadSanitizedFile}
+    >
+      <Download size={16} />
+      Download Sanitized TXT
+    </button>
+  )} */}
+  {typeof result.sanitized_text === "string" &&
+  result.sanitized_text.trim() && (
+    <button
+      type="button"
+      className="primary-button"
+      onClick={downloadSanitizedFile}
+    >
+      <Download size={16} />
+      Download Sanitized TXT
+    </button>
+  )}
+
+{result.office_redaction_status === "verified" &&
+  result.redacted_office_base64 && (
+    <button
+      type="button"
+      className="primary-button"
+      onClick={downloadRedactedOffice}
+    >
+      <Download size={16} />
+      Download Redacted {result.redacted_office_filename?.toLowerCase().endsWith(".xlsx") ? "XLSX" : "DOCX"}
+    </button>
+  )}
+
+{result.pdf_redaction_status === "verified" &&
+  result.redacted_pdf_base64 && (
+    <button
+      type="button"
+      className="primary-button"
+      onClick={downloadRedactedPDF}
+    >
+      <Download size={16} />
+      Download Redacted PDF
+    </button>
+  )}
+
 
                 {result.note && <p className="result-note">{result.note}</p>}
                 {result.message && <p className="result-note">{result.message}</p>}

@@ -1,0 +1,7 @@
+LeakScopeAI File Upload Integration Test
+
+Employee Email: test@example.com
+Contact Number: 9876543210
+
+This document contains synthetic test information.
+It does not contain real personal data.

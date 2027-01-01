@@ -1,0 +1,15 @@
+﻿LeakScopeAI Multi-Category Detection Test
+SYNTHETIC TEST DATA ONLY
+
+Email: category-test@example.com
+Indian Phone: 9876543210
+PAN-like value: ABCDE1234F
+Aadhaar-like value: 2345 6789 0123
+Credit-card test number: 4111111111111111
+Password: DemoPassword!234
+API key: sk_test_abcdefghijklmnopqrstuvwxyz123456
+AWS access-key-like value: AKIAIOSFODNN7EXAMPLE
+Medical Record Number: MRN12345678
+Person name: Alex Morgan
+
+These values are fabricated examples for validating LeakScopeAI detection.

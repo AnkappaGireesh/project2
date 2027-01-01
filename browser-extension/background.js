@@ -1,4 +1,5 @@
-﻿/**
+﻿
+/**
  * LeakScopeAI MV3 Background Service Worker
  * Communicates strictly with the local FastAPI gateway on 127.0.0.1/localhost.
  */
@@ -36,6 +37,7 @@ async function getSettings() {
   const url = isLoopbackUrl(stored.backendUrl)
     ? stored.backendUrl.replace(/\/+$/, "")
     : DEFAULT_SETTINGS.backendUrl;
+
   return {
     backendUrl: url,
     apiKey: (stored.apiKey || "").trim(),
@@ -43,7 +45,12 @@ async function getSettings() {
   };
 }
 
-async function recordSafeScanSummary(decision, riskScore, findingCount, scanType) {
+async function recordSafeScanSummary(
+  decision,
+  riskScore,
+  findingCount,
+  scanType
+) {
   const data = await chrome.storage.local.get({
     stats: {
       totalScans: 0,
@@ -54,6 +61,7 @@ async function recordSafeScanSummary(decision, riskScore, findingCount, scanType
       lastScanAt: null,
     },
   });
+
   const stats = data.stats;
   stats.totalScans += 1;
   stats.lastDecision = decision || "UNKNOWN";
@@ -61,6 +69,7 @@ async function recordSafeScanSummary(decision, riskScore, findingCount, scanType
   stats.lastFindingCount = Number(findingCount || 0);
   stats.lastScanType = scanType || "text";
   stats.lastScanAt = new Date().toISOString();
+
   await chrome.storage.local.set({ stats });
 }
 
@@ -71,9 +80,11 @@ const MAX_BASE64_LENGTH = Math.ceil(MAX_FILE_BYTES / 3) * 4;
 function base64ToUint8Array(b64) {
   const bin = atob(b64);
   const out = new Uint8Array(bin.length);
+
   for (let i = 0; i < bin.length; i += 1) {
     out[i] = bin.charCodeAt(i);
   }
+
   return out;
 }
 
@@ -106,12 +117,14 @@ async function scanText(payload) {
 
   const cfg = await getSettings();
   const headers = { "Content-Type": "application/json" };
+
   if (cfg.apiKey) {
     headers["X-API-Key"] = cfg.apiKey;
   }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30000);
+
   try {
     const resp = await fetch(`${cfg.backendUrl}/api/v1/scan/text`, {
       method: "POST",
@@ -124,17 +137,33 @@ async function scanText(payload) {
       }),
       signal: controller.signal,
     });
+
     const data = await resp.json().catch(() => ({}));
+
     if (!resp.ok) {
-      return { ok: false, status: resp.status, error: data.detail || `API returned ${resp.status}` };
+      return {
+        ok: false,
+        status: resp.status,
+        error: data.detail || `API returned ${resp.status}`,
+      };
     }
-    await recordSafeScanSummary(data.decision, data.risk_score, (data.findings || []).length, "text");
+
+    await recordSafeScanSummary(
+      data.decision,
+      data.risk_score,
+      (data.findings || []).length,
+      "text"
+    );
+
     return { ok: true, status: resp.status, data };
   } catch (err) {
     return {
       ok: false,
       status: 0,
-      error: err && err.name === "AbortError" ? "Local scan timed out." : "LeakScopeAI backend unreachable.",
+      error:
+        err && err.name === "AbortError"
+          ? "Local scan timed out."
+          : "LeakScopeAI backend unreachable.",
     };
   } finally {
     clearTimeout(timer);
@@ -185,7 +214,8 @@ async function scanFile(payload) {
   }
 
   const safeMimeType = mimeType || "application/octet-stream";
-  const mimePattern = /^[A-Za-z0-9][A-Za-z0-9!#$%&'*+.^_`|~-]{0,126}\/[A-Za-z0-9][A-Za-z0-9!#$%&'*+.^_`|~-]{0,126}$/;
+  const mimePattern =
+    /^[A-Za-z0-9][A-Za-z0-9!#$%&'*+.^_`|~-]{0,126}\/[A-Za-z0-9][A-Za-z0-9!#$%&'*+.^_`|~-]{0,126}$/;
 
   if (!mimePattern.test(safeMimeType)) {
     return {
@@ -208,6 +238,7 @@ async function scanFile(payload) {
   }
 
   let bytes;
+
   try {
     bytes = base64ToUint8Array(payload.base64Data);
   } catch {
@@ -228,12 +259,14 @@ async function scanFile(payload) {
 
   const cfg = await getSettings();
   const headers = {};
+
   if (cfg.apiKey) {
     headers["X-API-Key"] = cfg.apiKey;
   }
 
   const blob = new Blob([bytes], { type: safeMimeType });
   const form = new FormData();
+
   form.append("file", blob, safeFilename);
 
   const query = new URLSearchParams({
@@ -243,24 +276,44 @@ async function scanFile(payload) {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
+
   try {
-    const resp = await fetch(`${cfg.backendUrl}/api/v1/scan/file?${query.toString()}`, {
-      method: "POST",
-      headers,
-      body: form,
-      signal: controller.signal,
-    });
+    const resp = await fetch(
+      `${cfg.backendUrl}/api/v1/scan/file?${query.toString()}`,
+      {
+        method: "POST",
+        headers,
+        body: form,
+        signal: controller.signal,
+      }
+    );
+
     const data = await resp.json().catch(() => ({}));
+
     if (!resp.ok) {
-      return { ok: false, status: resp.status, error: data.detail || `API returned ${resp.status}` };
+      return {
+        ok: false,
+        status: resp.status,
+        error: data.detail || `API returned ${resp.status}`,
+      };
     }
-    await recordSafeScanSummary(data.decision, data.risk_score, (data.findings || []).length, data.source_type || "file");
+
+    await recordSafeScanSummary(
+      data.decision,
+      data.risk_score,
+      (data.findings || []).length,
+      data.source_type || "file"
+    );
+
     return { ok: true, status: resp.status, data };
   } catch (err) {
     return {
       ok: false,
       status: 0,
-      error: err && err.name === "AbortError" ? "Local file scan timed out." : "LeakScopeAI backend unreachable.",
+      error:
+        err && err.name === "AbortError"
+          ? "Local file scan timed out."
+          : "LeakScopeAI backend unreachable.",
     };
   } finally {
     clearTimeout(timer);
@@ -269,9 +322,14 @@ async function scanFile(payload) {
 
 async function checkHealth() {
   const cfg = await getSettings();
+
   try {
     const resp = await fetch(`${cfg.backendUrl}/health`);
-    if (!resp.ok) return { ok: false, error: `HTTP ${resp.status}` };
+
+    if (!resp.ok) {
+      return { ok: false, error: `HTTP ${resp.status}` };
+    }
+
     const data = await resp.json();
     return { ok: true, data };
   } catch {
@@ -295,36 +353,54 @@ function isAuthorizedSender(sender) {
     return false;
   }
 }
-if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (!message || !message.type) return false;
 
-    if (!isAuthorizedSender(sender)) {
-      sendResponse({
-        ok: false,
-        error: "Unauthorized message sender",
-      });
-      return false;
+if (
+  typeof chrome !== "undefined" &&
+  chrome.runtime &&
+  chrome.runtime.onMessage
+) {
+  chrome.runtime.onMessage.addListener(
+    (message, sender, sendResponse) => {
+      if (!message || !message.type) return false;
+
+      if (!isAuthorizedSender(sender)) {
+        sendResponse({
+          ok: false,
+          error: "Unauthorized message sender",
+        });
+        return false;
+      }
+
+      (async () => {
+        if (message.type === "LEAKSCOPE_HEALTH") {
+          sendResponse(await checkHealth());
+          return;
+        }
+
+        if (message.type === "LEAKSCOPE_SCAN_TEXT") {
+          sendResponse(await scanText(message));
+          return;
+        }
+
+        if (message.type === "LEAKSCOPE_SCAN_FILE") {
+          sendResponse(await scanFile(message));
+          return;
+        }
+
+        sendResponse({
+          ok: false,
+          error: "Unknown message type",
+        });
+      })();
+
+      return true;
     }
-    (async () => {
-      if (message.type === "LEAKSCOPE_HEALTH") {
-        sendResponse(await checkHealth());
-        return;
-      }
-      if (message.type === "LEAKSCOPE_SCAN_TEXT") {
-        sendResponse(await scanText(message));
-        return;
-      }
-      if (message.type === "LEAKSCOPE_SCAN_FILE") {
-        sendResponse(await scanFile(message));
-        return;
-      }
-      sendResponse({ ok: false, error: "Unknown message type" });
-    })();
-    return true;
-  });
+  );
 }
 
 if (typeof globalThis !== "undefined") {
-  globalThis.__LeakScopeWorkerUtils = { isLoopbackUrl, base64ToUint8Array };
+  globalThis.__LeakScopeWorkerUtils = {
+    isLoopbackUrl,
+    base64ToUint8Array,
+  };
 }

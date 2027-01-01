@@ -58,19 +58,44 @@
   let scanning = false;
   const bypassFileInputs = new WeakSet();
 
-  function editor(doc = document) {
-    const editors = Array.from(
-      doc.querySelectorAll('#prompt-textarea, div.ProseMirror[contenteditable="true"], [contenteditable="true"], textarea')
-    );
-    return editors.find((el) => {
-      if (el.closest && el.closest('[aria-hidden="true"]')) return false;
-      if (typeof el.getClientRects === "function" && el.getClientRects().length === 0 && el.tagName !== "TEXTAREA") {
-        return false;
-      }
-      return true;
-    }) || null;
+
+function editor(doc = document) {
+  const selectors = [
+    "#prompt-textarea",
+    'div.ProseMirror[contenteditable="true"][aria-label="Ask ChatGPT"]',
+    'textarea[placeholder]'
+  ];
+
+  const editors = Array.from(
+    doc.querySelectorAll(selectors.join(","))
+  );
+
+  const isUsable = (el) => {
+    if (!el) return false;
+
+    if (el.closest?.('[aria-hidden="true"]')) {
+      return false;
+    }
+
+    if (
+      typeof el.getClientRects === "function" &&
+      el.getClientRects().length === 0 &&
+      el.tagName !== "TEXTAREA"
+    ) {
+      return false;
+    }
+
+    return true;
+  };
+
+  const active = doc.activeElement;
+
+  if (editors.includes(active) && isUsable(active)) {
+    return active;
   }
 
+  return editors.find(isUsable) || null;
+}
   function readText(el) {
     if (!el) return "";
     if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
@@ -195,7 +220,7 @@
 
       if (findings.length > 0) {
         const list = document.createElement("div");
-        list.style.cssText = "background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;margin-bottom:12px;max-height:130px;overflow:auto;font-size:12px;";
+        list.style.cssText = "background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;margin-bottom:12px;max-height:280px;overflow-y:auto;overflow-x:hidden;font-size:12px;";
         findings.slice(0, 10).forEach((f) => {
           const row = document.createElement("div");
           row.style.cssText = "display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #e2e8f0;";
@@ -451,7 +476,6 @@
         }
 
         const scan = resp.data;
-
         if (!isValidScanResponse(scan)) {
           input.value = "";
           await promptModal({

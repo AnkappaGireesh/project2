@@ -540,7 +540,7 @@ def _run_detection(
         ("AWS_ACCESS_KEY", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", 0.99),
         (
             "MEDICAL_RECORD_NUMBER",
-            r"(?i)\b(?:MRN|MEDICAL\s+RECORD\s+NUMBER)\s*[:#-]?\s*(?:MRN[- ]?)?[A-Z0-9]{6,12}\b",
+           r"(?i)\b(?:MRN|MEDICAL\s+RECORD\s+NUMBER)\s*[:#-]?\s*(?:MRN[- ]?)?(?=[A-Z0-9]{6,12}\b)(?=[A-Z0-9]*\d)[A-Z0-9]{6,12}\b",
             0.99,
         ),
     ]
@@ -724,8 +724,9 @@ def _sanitize(text: str, findings: list[Detection]) -> str:
     return result
 
 
+
 def _is_txt_email_label_finding(text: str, finding: Detection) -> bool:
-    """Identify only Email field labels incorrectly classified as PERSON."""
+    """Identify Email field labels incorrectly classified as PERSON."""
     if finding.entity_type != "PERSON":
         return False
 
@@ -740,15 +741,62 @@ def _is_txt_email_label_finding(text: str, finding: Detection) -> bool:
     if not re.fullmatch(r"Email(?:\s+\d+)?", detected, re.IGNORECASE):
         return False
 
+    line_start = text.rfind("\n", 0, start) + 1
     line_end = text.find("\n", end)
     if line_end == -1:
         line_end = len(text)
 
+    prefix = text[line_start:start]
     suffix = text[end:line_end]
-    return bool(re.match(
+
+    # Ordinary field label: Email: person@example.com
+    if re.match(
         r"^\s*:\s*[^\s@]+@[^\s@]+\.[^\s@]+(?:\s|$)",
         suffix,
-    ))
+    ):
+        return True
+
+    # Table header: Department | Email
+    # The following row contains an email address in the same column.
+    if re.search(r"\|\s*$", prefix):
+        next_line_start = line_end + 1
+        next_line_end = text.find("\n", next_line_start)
+        if next_line_end == -1:
+            next_line_end = len(text)
+
+        next_line = text[next_line_start:next_line_end]
+
+        return bool(re.search(
+            r"\|\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$",
+            next_line,
+        ))
+
+    return False
+
+#     """Identify only Email field labels incorrectly classified as PERSON."""
+#     if finding.entity_type != "PERSON":
+#         return False
+
+#     start, end = finding.char_start, finding.char_end
+#     if not (0 <= start < end <= len(text)):
+#         return False
+
+#     detected = text[start:end]
+#     if detected != finding.text:
+#         return False
+
+#     if not re.fullmatch(r"Email(?:\s+\d+)?", detected, re.IGNORECASE):
+#         return False
+
+#     line_end = text.find("\n", end)
+#     if line_end == -1:
+#         line_end = len(text)
+
+#     suffix = text[end:line_end]
+#     return bool(re.match(
+#         r"^\s*:\s*[^\s@]+@[^\s@]+\.[^\s@]+(?:\s|$)",
+#         suffix,
+#     ))
 
 
 def _verified_txt_redaction(
@@ -1148,30 +1196,80 @@ async def scan_file(
                 status_code=422,
                 detail=f"PDF redaction failed. The original file was not modified: {exc}",
             ) from exc
-
+      
     if extension in {".docx", ".xlsx"} and findings:
         try:
-            redaction_function = redact_docx if extension == ".docx" else redact_xlsx
+            # Exclude only the exact false-positive PERSON finding
+            # for an Email field label followed by an email address.
+            # Keep all original findings for risk scoring and reporting.
+            office_findings = [
+                finding
+                for finding in findings
+                if not _is_txt_email_label_finding(extracted, finding)
+            ]
+
+            office_findings_json = _findings_json(office_findings)
+
+            redaction_function = (
+                redact_docx if extension == ".docx" else redact_xlsx
+            )
+
             (
                 redacted_bytes,
                 office_redaction_applied,
                 office_redaction_skipped,
                 verified,
-            ) = redaction_function(raw, findings_json)
+            ) = redaction_function(raw, office_findings_json)
 
             if verified and office_redaction_applied and not office_redaction_skipped:
                 office_redaction_status = "verified"
-                redacted_office_base64 = base64.b64encode(redacted_bytes).decode("ascii")
-                redacted_office_filename = f"{Path(filename).stem}_redacted{extension}"
+                redacted_office_base64 = base64.b64encode(
+                    redacted_bytes
+                ).decode("ascii")
+                redacted_office_filename = (
+                    f"{Path(filename).stem}_redacted{extension}"
+                )
             else:
-                office_redaction_status = "incomplete" if office_redaction_skipped else "verification_failed"
+                office_redaction_status = (
+                    "incomplete"
+                    if office_redaction_skipped
+                    else "verification_failed"
+                )
                 redacted_office_base64 = None
                 redacted_office_filename = None
+
         except Exception as exc:
             raise HTTPException(
                 status_code=422,
-                detail=f"Office redaction failed. The original file was not modified: {exc}",
+                detail=(
+                    "Office redaction failed. "
+                    f"The original file was not modified: {exc}"
+                ),
             ) from exc
+
+    # if extension in {".docx", ".xlsx"} and findings:
+    #     try:
+    #         redaction_function = redact_docx if extension == ".docx" else redact_xlsx
+    #         (
+    #             redacted_bytes,
+    #             office_redaction_applied,
+    #             office_redaction_skipped,
+    #             verified,
+    #         ) = redaction_function(raw, findings_json)
+
+    #         if verified and office_redaction_applied and not office_redaction_skipped:
+    #             office_redaction_status = "verified"
+    #             redacted_office_base64 = base64.b64encode(redacted_bytes).decode("ascii")
+    #             redacted_office_filename = f"{Path(filename).stem}_redacted{extension}"
+    #         else:
+    #             office_redaction_status = "incomplete" if office_redaction_skipped else "verification_failed"
+    #             redacted_office_base64 = None
+    #             redacted_office_filename = None
+    #     except Exception as exc:
+    #         raise HTTPException(
+    #             status_code=422,
+    #             detail=f"Office redaction failed. The original file was not modified: {exc}",
+    #         ) from exc
 
     if extension == ".txt" and findings:
         txt_redaction_status, redacted_txt_base64 = _verified_txt_redaction(

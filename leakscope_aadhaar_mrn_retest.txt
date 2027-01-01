@@ -1,0 +1,7 @@
+﻿LeakScopeAI Aadhaar and MRN Retest
+
+Aadhaar: 2345 6789 0123
+
+Medical Record Number: MRN12345678
+
+These are synthetic format-testing values only.
